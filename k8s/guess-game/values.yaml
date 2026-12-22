@@ -1,0 +1,59 @@
+# ===============================================================
+# Guess Game - valores do chart
+# Para atualizar um componente, troque a "tag" dele e rode:
+#   helm upgrade guess-game ./k8s/guess-game -n guess-game
+# ===============================================================
+
+# ---------------- Backend (Flask) ----------------
+backend:
+  image:
+    repository: rolimluc/guess-backend
+    tag: "1.0.0"
+  port: 5000
+  resources:
+    requests:        # o HPA calcula a % de CPU em cima deste "requests.cpu"
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  # Autoscale: de 2 a 6 pods, mirando 50% de uso médio de CPU
+  autoscaling:
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 50
+    scaleDownStabilizationSeconds: 60
+
+# ---------------- Frontend (React + NGINX) ----------------
+frontend:
+  image:
+    repository: rolimluc/guess-frontend
+    tag: "1.0.0"
+  replicas: 2
+  service:
+    nodePort: 30080  # porta aberta em cada nó do cluster (30000-32767)
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      cpu: 500m
+      memory: 128Mi
+
+# ---------------- Banco de dados (Postgres) ----------------
+postgres:
+  image:
+    repository: postgres
+    tag: "16-alpine"
+  database: guessgame
+  user: guess
+  # Senha de exemplo, para ambiente acadêmico
+  password: secretpass
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi

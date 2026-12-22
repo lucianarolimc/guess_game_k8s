@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-backend
+  labels:
+    {{- include "guess-game.labels" (dict "root" . "component" "backend") | nindent 4 }}
+spec:
+  # Sem "replicas": quem define a quantidade de pods é o HPA
+  selector:
+    matchLabels:
+      {{- include "guess-game.selector" (dict "root" . "component" "backend") | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # atualização sem indisponibilidade
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        {{- include "guess-game.labels" (dict "root" . "component" "backend") | nindent 8 }}
+      annotations:
+        # Se o Secret mudar, os pods são recriados
+        checksum/secret: {{ include (print $.Template.BasePath "/postgres-secret.yaml") . | sha256sum }}
+    spec:
+      terminationGracePeriodSeconds: 10
+      initContainers:
+        # Espera o banco, cria a tabela e grava um jogo usado pela livenessProbe.
+        # O laço repete até dar certo; assim vários pods podem subir juntos.
+        - name: prepara-banco
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          env:
+            - name: PGHOST
+              value: {{ .Release.Name }}-postgres
+            - name: PGDATABASE
+              valueFrom: {secretKeyRef: {name: {{ .Release.Name }}-postgres, key: POSTGRES_DB}}
+            - name: PGUSER
+              valueFrom: {secretKeyRef: {name: {{ .Release.Name }}-postgres, key: POSTGRES_USER}}
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Release.Name }}-postgres, key: POSTGRES_PASSWORD}}
+          command:
+            - sh
+            - -c
+            - |
+              until psql -v ON_ERROR_STOP=1 \
+                -c "CREATE TABLE IF NOT EXISTS game (game_id TEXT PRIMARY KEY, password TEXT, attempts INTEGER)" \
+                -c "INSERT INTO game VALUES ('healthcheck', 'b2s=', 0) ON CONFLICT DO NOTHING"
+              do
+                echo "Banco ainda não está pronto, tentando de novo em 2s"
+                sleep 2
+              done
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 64Mi}
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.port }}
+          env:
+            - name: FLASK_DB_TYPE
+              value: postgres
+            - name: FLASK_DB_HOST
+              value: {{ .Release.Name }}-postgres
+            - name: FLASK_DB_NAME
+              valueFrom: {secretKeyRef: {name: {{ .Release.Name }}-postgres, key: POSTGRES_DB}}
+            - name: FLASK_DB_USER
+              valueFrom: {secretKeyRef: {name: {{ .Release.Name }}-postgres, key: POSTGRES_USER}}
+            - name: FLASK_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Release.Name }}-postgres, key: POSTGRES_PASSWORD}}
+          # Dá até 60s para o Flask iniciar
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30
+          # Só recebe tráfego enquanto /health responder
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          # Faz um palpite no jogo "healthcheck", que passa pelo banco. O backend não
+          # reconecta sozinho: se perder a conexão, o Kubernetes reinicia o container.
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - |
+                  from urllib.request import Request, urlopen
+                  urlopen(Request("http://127.0.0.1:{{ .Values.backend.port }}/guess/healthcheck",
+                                  data=b'{"guess": "ok"}',
+                                  headers={"Content-Type": "application/json"}), timeout=5)
+            periodSeconds: 20
+            timeoutSeconds: 8
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}

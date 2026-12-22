@@ -1,0 +1,36 @@
+# nginx.conf para o Kubernetes. Substitui o arquivo que está dentro da imagem,
+# que usa o DNS do Docker e os nomes backend1/backend2 do Compose.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-nginx
+  labels:
+    {{- include "guess-game.labels" (dict "root" . "component" "frontend") | nindent 4 }}
+data:
+  default.conf: |
+    server {
+        listen 80;
+        server_name _;
+
+        root  /usr/share/nginx/html;
+        index index.html;
+
+        # /api/create -> /create, no Service do backend.
+        # Quem distribui as conexões entre os pods é o Service.
+        location /api/ {
+            proxy_pass http://{{ .Release.Name }}-backend:{{ .Values.backend.port }}/;
+
+            proxy_set_header Host              $host;
+            proxy_set_header X-Real-IP         $remote_addr;
+            proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            proxy_connect_timeout 2s;
+            proxy_read_timeout    10s;
+        }
+
+        # Rotas do React Router (/maker, /breaker) devolvem o index.html
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+    }
