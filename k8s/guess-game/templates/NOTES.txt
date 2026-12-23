@@ -6,5 +6,3 @@ Acompanhe os pods e o autoscale:
 Acesse o jogo em http://localhost:8080
 (cluster criado com -p "8080:{{ .Values.frontend.service.nodePort }}@loadbalancer")
 
-Em outro cluster, use o port-forward:
-  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ .Release.Name }}-frontend 8080:80
