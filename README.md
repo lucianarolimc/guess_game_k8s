@@ -1,9 +1,9 @@
 # Guess Game no Kubernetes (k3d + Helm)
 
-Implantação do [jogo de adivinhação](https://github.com/fams/guess_game) em Kubernetes com um
-Helm Chart: frontend React servido pelo NGINX, backend Flask com autoscale (HPA) e banco
-Postgres com volume persistente. O código-fonte das aplicações **não foi alterado** e as
-imagens estão prontas no Docker Hub: **não é preciso construir nada**.
+Este projeto implanta o [jogo de adivinhação](https://github.com/fams/guess_game) em Kubernetes com
+um Helm Chart. O frontend React é servido pelo NGINX, o backend Flask tem autoscale (HPA) e o banco
+Postgres guarda os dados em um volume persistente. O código-fonte das aplicações **não foi
+alterado**. As imagens estão prontas no Docker Hub, então **não é preciso construir nada**.
 
 A versão anterior, com Docker Compose, está em
 [docs/README-docker-compose.md](docs/README-docker-compose.md).
@@ -19,7 +19,7 @@ Sem máquina virtual, tudo é feito no mesmo computador.
 
 ## Pré-requisitos
 
-Instalados na máquina virtual:
+Estas ferramentas precisam estar instaladas na máquina virtual:
 
 | Ferramenta | Versão mínima | Versão testada        | Conferir com               |
 |------------|---------------|-----------------------|----------------------------|
@@ -30,7 +30,8 @@ Instalados na máquina virtual:
 
 Testado na máquina virtual do curso (Ubuntu 24.04), com 4 CPUs e 4 GB de RAM.
 
-A porta **8080** precisa estar livre. Se o Helm não estiver instalado:
+A porta **8080** precisa estar livre. Se o Helm não estiver instalado, use o comando
+abaixo:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
@@ -38,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 |
 
 ## Instalação
 
-No terminal da **máquina virtual**:
+Execute no terminal da **máquina virtual**:
 
 ```bash
 # 1. Baixar o projeto por HTTPS
@@ -68,9 +69,9 @@ No navegador do **computador hospedeiro**, acesse **http://localhost:8080**.
 > |------|-----------|---------------------|--------------------|
 > | jogo | TCP       | 8080                | 8080               |
 >
-> **Sugestão (opcional):** com uma segunda regra, `ssh`, TCP, da porta 2222 do hospedeiro para a 22
+> **Sugestão opcional.** Com uma segunda regra, `ssh`, TCP, da porta 2222 do hospedeiro para a 22
 > do convidado, dá para usar a VM pelo terminal do hospedeiro e copiar e colar os comandos. O jogo
-> não depende dela.
+> não depende dela. Para conectar, use:
 >
 > ```bash
 > ssh -p 2222 USUARIO_DA_VM@localhost
@@ -82,7 +83,7 @@ O HPA mostra `<unknown>` no primeiro minuto, até o metrics-server coletar as pr
 
 ### Como jogar
 
-Depois de acessar o site em **http://localhost:8080**:
+Depois de acessar o site em **http://localhost:8080**, siga estes passos:
 
 1. No menu **Maker**, digite uma palavra secreta e clique em *Create Game*. Copie o *Game ID*.
 2. No menu **Breaker**, informe o *Game ID* e um palpite e clique em *Submit Guess*.
@@ -91,7 +92,7 @@ Depois de acessar o site em **http://localhost:8080**:
 
 ## Arquitetura
 
-![Arquitetura: navegador, frontend, backend e banco no cluster k3d](docs/img/k8s-arquitetura.png)
+![Arquitetura com navegador, frontend, backend e banco no cluster k3d](docs/img/k8s-arquitetura.png)
 
 ### Como funciona o fluxo
 
@@ -134,7 +135,7 @@ volume do banco).
 | Frontend   | `rolimluc/guess-frontend:1.0.0`            |
 | Banco      | `postgres:16-alpine` (imagem oficial)                   |
 
-As duas imagens próprias são públicas no Docker Hub:
+As duas imagens próprias são públicas no Docker Hub.
 
 ![Imagens públicas no Docker Hub](docs/img/k8s-dockerhub.png)
 
@@ -153,29 +154,29 @@ k8s/guess-game/
 
 ## Decisões de design
 
-- **Helm Chart:** reuni todos os objetos em um chart para instalar o sistema com um único comando.
+- **Helm Chart.** Reuni todos os objetos em um chart para instalar o sistema com um único comando.
   Imagens, versões, réplicas e senha ficam no `values.yaml`, então atualizo um componente trocando
   apenas a `tag` dele.
-- **Reaproveitamento das imagens do trabalho I:** não alterei o código do jogo. Publiquei as imagens
+- **Reaproveitamento das imagens do trabalho I.** Não alterei o código do jogo. Publiquei as imagens
   no meu Docker Hub e adaptei ao Kubernetes só o que era diferente, por configuração.
-- **NodePort no frontend:** escolhi NodePort porque o enunciado pede acesso direto à porta do
+- **NodePort no frontend.** Escolhi NodePort porque o enunciado pede acesso direto à porta do
   frontend, sem ingress-controller. O backend e o banco só são acessíveis dentro do cluster.
-- **NGINX configurado por ConfigMap:** a configuração que está na imagem usa o DNS do Docker e os
+- **NGINX configurado por ConfigMap.** A configuração que está na imagem usa o DNS do Docker e os
   nomes `backend1` e `backend2`, que não existem no Kubernetes. O ConfigMap substitui esse arquivo.
-- **Balanceamento pelo Service:** no Docker Compose, o NGINX conhecia cada backend pelo nome. Aqui
+- **Balanceamento pelo Service.** No Docker Compose, o NGINX conhecia cada backend pelo nome. Aqui
   ele aponta para o Service, que distribui as conexões entre os pods. Assim, os pods criados pelo
   HPA recebem requisições sem mudar o NGINX.
-- **HPA de 2 a 6 pods, com alvo de 50% de CPU:** o mínimo de 2 mantém o jogo no ar se um pod cair, e
+- **HPA de 2 a 6 pods, com alvo de 50% de CPU.** O mínimo de 2 mantém o jogo no ar se um pod cair, e
   o máximo de 6 respeita os recursos da máquina virtual. A porcentagem é calculada sobre o
   `requests.cpu` de 100m.
-- **StatefulSet com volume persistente para o Postgres:** o pod do banco volta sempre com o mesmo
+- **StatefulSet com volume persistente para o Postgres.** O pod do banco volta sempre com o mesmo
   nome e o mesmo volume. Por isso os jogos continuam salvos quando ele é recriado.
-- **initContainer no backend:** espera o banco responder e cria a tabela antes de o Flask iniciar.
+- **initContainer no backend.** Espera o banco responder e cria a tabela antes de o Flask iniciar.
   Isso evita erro quando dois backends sobem ao mesmo tempo.
-- **livenessProbe que consulta o banco:** o backend não refaz a conexão se o Postgres reiniciar, e a
+- **livenessProbe que consulta o banco.** O backend não refaz a conexão se o Postgres reiniciar, e a
   rota `/health` não percebe isso. A verificação faz um palpite em um jogo de teste chamado
   `healthcheck`. Se falhar 3 vezes seguidas, o Kubernetes reinicia o container.
-- **Senha no `values.yaml`:** é uma senha de exemplo, para uso acadêmico. Em produção, ela ficaria
+- **Senha no `values.yaml`.** É uma senha de exemplo, para uso acadêmico. Em produção, ela ficaria
   fora do repositório.
 
 ## Testes e resultados
@@ -184,7 +185,8 @@ Todos os comandos desta seção são executados na **máquina virtual**.
 
 ### Instalação
 
-Saída de `kubectl get pods,svc,hpa,pvc -n guess-game` cerca de 3 minutos após a instalação (resumida):
+Esta é a saída resumida de `kubectl get pods,svc,hpa,pvc -n guess-game`, cerca de 3 minutos após a
+instalação:
 
 ```
 NAME                                       READY   STATUS    RESTARTS
@@ -224,10 +226,10 @@ kubectl run carga -n guess-game --image=busybox:1.36 --restart=Never -- \
 kubectl delete pod carga -n guess-game --now
 ```
 
-**Resultado:** com a carga, a CPU chegou a 357% e o HPA foi de 2 para 6 réplicas. Depois que a carga
+**Resultado.** Com a carga, a CPU chegou a 357% e o HPA foi de 2 para 6 réplicas. Depois que a carga
 parou, as réplicas desceram aos poucos até voltar a 2, em cerca de 7 minutos.
 
-Trechos da saída de `kubectl get hpa -n guess-game -w`:
+Abaixo estão trechos da saída de `kubectl get hpa -n guess-game -w`:
 
 ```
 TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
@@ -252,7 +254,8 @@ done
 kubectl logs -n guess-game -l app.kubernetes.io/component=backend --prefix --tail=30 | grep create
 ```
 
-**Resultado:** dos 10 jogos criados, 6 foram atendidos por um pod e 4 pelo outro. Trecho dos logs:
+**Resultado.** Dos 10 jogos criados, 6 foram atendidos por um pod e 4 pelo outro, como
+mostra este trecho dos logs:
 
 ```
 [pod/guess-game-backend-94db66c78-dd9m5/backend] "POST /create HTTP/1.0" 200 -
@@ -269,10 +272,10 @@ kubectl get pods -n guess-game -w
 ```
 
 O StatefulSet recria o pod com o mesmo volume. Aguarde a coluna `RESTARTS` dos backends aumentar
-(cerca de 1 minuto) e faça um palpite com o mesmo ID: o jogo continua lá.
+(cerca de 1 minuto) e faça um palpite com o mesmo ID. O jogo continua salvo.
 
-**Resultado:** o banco foi recriado, os dois backends reiniciaram sozinhos e o jogo criado antes
-(`p6joqykT`) continuou respondendo `Correct`.
+**Resultado.** O banco foi recriado, os dois backends reiniciaram sozinhos e o jogo criado antes
+(`p6joqykT`) continuou respondendo `Correct`. Os pods ficaram assim:
 
 ```
 NAME                                   READY   STATUS    RESTARTS        AGE
@@ -290,8 +293,8 @@ kubectl get pods -n guess-game
 
 O Deployment cria novos pods automaticamente.
 
-**Resultado:** os pods `dd9m5` e `kbwqd` foram apagados, e 18 segundos depois havia dois novos
-prontos.
+**Resultado.** Os pods `dd9m5` e `kbwqd` foram apagados, e 18 segundos depois havia dois novos
+prontos. Os backends ficaram assim:
 
 ```
 NAME                                 READY   STATUS    RESTARTS   AGE
@@ -301,21 +304,23 @@ guess-game-backend-94db66c78-s6ldj   1/1     Running   0          18s
 
 ## Atualização dos componentes
 
-Na **máquina virtual**, troque a `tag` do componente em `k8s/guess-game/values.yaml` e rode:
+Na **máquina virtual**, troque a `tag` do componente em `k8s/guess-game/values.yaml` e rode
+o comando abaixo:
 
 ```bash
 helm upgrade guess-game ./k8s/guess-game -n guess-game --wait
 ```
 
 Só os pods com mudança são recriados. No backend e no frontend a troca é gradual, sem
-indisponibilidade. Para voltar à versão anterior: `helm rollback guess-game -n guess-game`.
+indisponibilidade. Para voltar à versão anterior, use
+`helm rollback guess-game -n guess-game`.
 
 Trocar a versão **maior** do Postgres (16 para 17) exige backup e restauração, porque o formato dos
 dados muda.
 
 ## Como desinstalar o jogo e apagar o cluster
 
-Na **máquina virtual**, quando não for mais usar o sistema:
+Na **máquina virtual**, rode estes comandos quando não for mais usar o sistema:
 
 ```bash
 # Remove o jogo, mas mantém o cluster e os dados do banco
