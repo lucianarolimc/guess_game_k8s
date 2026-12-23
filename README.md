@@ -39,27 +39,46 @@ curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 |
 
 ## Instalação
 
-Execute no terminal da **máquina virtual**:
+Execute no terminal da **máquina virtual**, um passo por vez.
+
+**Passo 1.** Baixe o projeto por HTTPS:
 
 ```bash
-# 1. Baixar o projeto por HTTPS
 git clone https://github.com/lucianarolimc/guess_game_k8s.git
-# ou por SSH, se houver uma chave cadastrada no GitHub:
-# git clone git@github.com:lucianarolimc/guess_game_k8s.git
+```
+
+Se houver uma chave cadastrada no GitHub, também dá para baixar por SSH:
+
+```bash
+git clone git@github.com:lucianarolimc/guess_game_k8s.git
+```
+
+**Passo 2.** Entre na pasta do projeto. Os próximos comandos precisam ser executados dentro dela:
+
+```bash
 cd guess_game_k8s
+```
 
-# 2. Criar o cluster (a porta 8080 da máquina aponta para o NodePort 30080)
+**Passo 3.** Crie o cluster. A porta 8080 da máquina virtual aponta para o NodePort 30080:
+
+```bash
 k3d cluster create guess-game --agents 1 -p "8080:30080@loadbalancer"
+```
 
-# 3. Instalar o jogo
+**Passo 4.** Instale o jogo. O comando pode levar alguns minutos e termina com `STATUS: deployed`:
+
+```bash
 helm install guess-game ./k8s/guess-game \
   --namespace guess-game --create-namespace --wait --timeout 10m
+```
 
-# 4. Conferir: todos os pods devem estar Running
+**Passo 5.** Confira se todos os pods estão `Running`:
+
+```bash
 kubectl get pods,svc,hpa,pvc -n guess-game
 ```
 
-No navegador do **computador hospedeiro**, acesse **http://localhost:8080**.
+**Passo 6.** No navegador do **computador hospedeiro**, acesse **http://localhost:8080**.
 
 > **Rodando em uma VM do VirtualBox com rede NAT?** Para abrir o jogo no navegador do computador
 > hospedeiro, crie esta regra em *Configurações → Rede → Avançado → Redirecionamento de Portas*,
