@@ -77,8 +77,6 @@ No navegador do **computador hospedeiro**, acesse **http://localhost:8080**.
 > ssh -p 2222 USUARIO_DA_VM@localhost
 > ```
 
-![Palpite correto no navegador](docs/img/k8s-jogo-correto.png)
-
 O HPA mostra `<unknown>` no primeiro minuto, até o metrics-server coletar as primeiras medidas.
 
 ### Como jogar
@@ -89,6 +87,8 @@ Depois de acessar o site em **http://localhost:8080**, siga estes passos:
 2. No menu **Breaker**, informe o *Game ID* e um palpite e clique em *Submit Guess*.
 3. O jogo mostra quantas letras estão certas. Quando o palpite é igual à palavra secreta, aparece
    `Correct`.
+
+![Palpite correto no navegador](docs/img/k8s-jogo-correto.png)
 
 ## Arquitetura
 
